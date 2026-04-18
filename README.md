@@ -5,6 +5,8 @@ This repository is an organized workspace for collecting OGBench manipulation da
 ## Project Layout
 
 - `lewm_training/` — main Python package
+- `model/` — standalone model modules, including the ViT-Tiny vision encoder, projection head, ViT-Small predictor, SIGReg loss, and training loop
+- `model/forward_pass.py` — the 4-frame encoder/predictor wrapper for LeWM training setup
 - `tests/` — unit tests
 - `docs/` — focused project documentation
 - `demo_ogbench.py` — thin CLI entrypoint for environment demo and collection
@@ -16,6 +18,8 @@ This repository is an organized workspace for collecting OGBench manipulation da
 
 - **Setup**: `docs/setup.md`
 - **Offline data guide**: `docs/offline-data.md`
+- **Model flow guide**: `docs/mode.md`
+- **Training guide**: `docs/train.md`
 - **Viewer usage**: `docs/viewer.md`
 - **Long-term roadmap**: `docs/roadmap.md`
 - **Docs index**: `docs/README.md`
@@ -82,6 +86,14 @@ python view_ogbench_dataset.py \
 ```zsh
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
+
+### Train for 10 epochs
+
+```zsh
+python train_lewm.py data/cube-single-play-collected-10000x200.npz --epochs 10
+```
+
+For a quick smoke run, add `--max-batches 1`.
 
 ## Current Scope
 

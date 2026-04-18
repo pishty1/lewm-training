@@ -170,18 +170,14 @@ def make_collection_env(dataset_name: str, episode_steps: int):
 def build_ogbench_oracle_policy(env: Any, policy_name: str):
     try:
         if policy_name == "markov":
-            from ogbench.manipspace.oracles.markov.cube_markov import (  # type: ignore
-                CubeMarkovOracle,
-            )
+            from ogbench.manipspace.oracles.markov.cube_markov import CubeMarkovOracle  # type: ignore
 
             return OracleCollectionPolicy(
                 CubeMarkovOracle(env=env, max_step=DEFAULT_COLLECTION_STEPS),
                 "ogbench-cube-markov",
             )
         if policy_name == "plan":
-            from ogbench.manipspace.oracles.plan.cube_plan import (  # type: ignore
-                CubePlanOracle,
-            )
+            from ogbench.manipspace.oracles.plan.cube_plan import CubePlanOracle  # type: ignore
 
             return OracleCollectionPolicy(
                 CubePlanOracle(env=env, noise=0.1, noise_smoothing=0.5),
@@ -266,9 +262,7 @@ def capture_rgb_frame(env: Any):
         frame = env.render(camera="front")
 
     if frame is None:
-        raise RuntimeError(
-            "The environment did not return an RGB frame from `render()`."
-        )
+        raise RuntimeError("The environment did not return an RGB frame from `render()`.")
 
     return _to_uint8_rgb(frame)
 

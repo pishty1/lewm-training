@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import contextlib
 import io
-import tempfile
 import sys
+import tempfile
 import types
 import unittest
 from unittest import mock
 
 import numpy as np
 
-import demo_ogbench
-import ogbench_collection
+import lewm_training.collection as ogbench_collection
+import lewm_training.demo as demo_ogbench
 
 
 class FakeActionSpace:
@@ -145,9 +145,7 @@ class DemoOgbbenchTests(unittest.TestCase):
 
     def test_make_demo_objects_uses_env_only_by_default(self):
         fake_env = FakeEnv()
-        fake_ogbench = types.SimpleNamespace(
-            make_env_and_datasets=mock.Mock(return_value=fake_env)
-        )
+        fake_ogbench = types.SimpleNamespace(make_env_and_datasets=mock.Mock(return_value=fake_env))
         with mock.patch.dict(sys.modules, {"ogbench": fake_ogbench}):
             env, train_dataset, val_dataset = demo_ogbench.make_demo_objects(
                 "pointmaze-medium-navigate-v0", load_datasets=False

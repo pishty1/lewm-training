@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from ogbench_collection import DEFAULT_COLLECTION_EPISODES, DEFAULT_COLLECTION_STEPS
+from .collection import DEFAULT_COLLECTION_EPISODES, DEFAULT_COLLECTION_STEPS
 
 
 def build_parser() -> argparse.ArgumentParser:

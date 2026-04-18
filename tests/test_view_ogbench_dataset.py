@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-import view_ogbench_dataset
+import lewm_training.viewer as view_ogbench_dataset
 
 
 class ViewOgbbenchDatasetTests(unittest.TestCase):

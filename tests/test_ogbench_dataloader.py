@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-import ogbench_dataloader
+import lewm_training.dataloader as ogbench_dataloader
 
 
 class OGBenchDataloaderTests(unittest.TestCase):

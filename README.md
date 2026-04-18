@@ -7,6 +7,7 @@ This workspace contains a tiny Python program that shows the core OGBench flow:
 - reset the environment with an optional goal-conditioned `task_id`
 - run a short random-policy episode and print basic results
 - collect fixed-length single-cube datasets with an OGBench heuristic oracle when available, otherwise a noisy cube-biased random policy
+- capture raw RGB frames during collection and save center-cropped `224x224` versions for vision pipelines
 
 When `env_only=True`, current OGBench versions return just the environment object, and the demo handles that directly.
 
@@ -15,6 +16,7 @@ Collection mode uses OGBench's manipulation data-collection environment (`mode="
 ## Files
 
 - `demo_ogbench.py` — CLI demo program
+- `view_ogbench_dataset.py` — preview saved RGB frames from a collected dataset
 - `test_demo_ogbench.py` — small `unittest` suite using mocks
 - `requirements.txt` — runtime dependency list
 
@@ -72,8 +74,40 @@ Policy selection notes:
 
 The collector enforces exact episode length. If an episode ends before the requested horizon, the run fails instead of silently producing shorter trajectories.
 
+Each collected step also stores rendered RGB images:
+
+- `rgb_observations_raw` and `rgb_next_observations_raw` keep the uncropped `render()` frames.
+- `rgb_observations_224` and `rgb_next_observations_224` store center-cropped, resized `224x224` RGB images.
+
+This uses `Pillow` for image preprocessing.
+
+## View collected frames
+
+Generate a contact sheet from the saved `224x224` RGB observations:
+
+```zsh
+python view_ogbench_dataset.py \
+	data/cube-single-play-collected-10000x200.npz \
+	--image-key rgb_observations_224 \
+	--episode-index 0 \
+	--max-frames 16 \
+	--columns 4
+```
+
+This writes a preview image next to the dataset by default. You can also pick raw frames instead:
+
+```zsh
+python view_ogbench_dataset.py \
+	data/cube-single-play-collected-10000x200.npz \
+	--image-key rgb_observations_raw \
+	--episode-index 0 \
+	--max-frames 9 \
+	--columns 3 \
+	--output data/cube-single-raw-preview.png
+```
+
 ## Test
 
 ```zsh
-python -m unittest -v test_demo_ogbench.py
+python -m unittest -v test_demo_ogbench.py test_view_ogbench_dataset.py
 ```

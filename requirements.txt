@@ -1,1 +1,2 @@
 ogbench>=1.2.1
+Pillow>=10.0.0

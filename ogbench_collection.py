@@ -3,9 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 
 DEFAULT_COLLECTION_EPISODES = 10_000
 DEFAULT_COLLECTION_STEPS = 200
+RGB_IMAGE_SIZE = (224, 224)
 
 
 class OracleCollectionPolicy:
@@ -215,10 +218,67 @@ def finalize_episode(episode: dict[str, list[Any]]) -> dict[str, Any]:
     return {key: stack_episode_values(values) for key, values in episode.items()}
 
 
+def _to_uint8_rgb(frame: Any):
+    import numpy as np
+
+    array = np.asarray(frame)
+    if array.ndim != 3:
+        raise ValueError(
+            f"Expected an RGB frame with 3 dimensions, got shape {array.shape}."
+        )
+
+    if array.shape[-1] == 4:
+        array = array[..., :3]
+    elif array.shape[-1] != 3:
+        if array.shape[0] in (3, 4):
+            array = np.moveaxis(array, 0, -1)
+            if array.shape[-1] == 4:
+                array = array[..., :3]
+        else:
+            raise ValueError(
+                f"Expected the last dimension to contain RGB channels, got shape {array.shape}."
+            )
+
+    if array.dtype != np.uint8:
+        array = np.clip(array, 0, 255).astype(np.uint8)
+    return array
+
+
+def resize_and_crop_rgb_frame(frame: Any, size: tuple[int, int] = RGB_IMAGE_SIZE):
+    rgb_frame = _to_uint8_rgb(frame)
+    image = Image.fromarray(rgb_frame, mode="RGB")
+    width, height = image.size
+    crop_size = min(width, height)
+    left = (width - crop_size) // 2
+    top = (height - crop_size) // 2
+    image = image.crop((left, top, left + crop_size, top + crop_size))
+    image = image.resize(size, Image.Resampling.BICUBIC)
+
+    import numpy as np
+
+    return np.asarray(image, dtype=np.uint8)
+
+
+def capture_rgb_frame(env: Any):
+    try:
+        frame = env.render()
+    except TypeError:
+        frame = env.render(camera="front")
+
+    if frame is None:
+        raise RuntimeError(
+            "The environment did not return an RGB frame from `render()`."
+        )
+
+    return _to_uint8_rgb(frame)
+
+
 def run_collection_episode(env: Any, policy: Any, episode_steps: int) -> dict[str, Any]:
     import numpy as np
 
     observation, info = env.reset()
+    rgb_observation_raw = capture_rgb_frame(env)
+    rgb_observation_224 = resize_and_crop_rgb_frame(rgb_observation_raw)
     policy.reset(observation, info)
 
     episode: dict[str, list[Any]] = {
@@ -228,11 +288,17 @@ def run_collection_episode(env: Any, policy: Any, episode_steps: int) -> dict[st
         "terminated": [],
         "truncated": [],
         "next_observations": [],
+        "rgb_observations_raw": [],
+        "rgb_observations_224": [],
+        "rgb_next_observations_raw": [],
+        "rgb_next_observations_224": [],
     }
 
     for step_index in range(episode_steps):
         action = np.asarray(policy.select_action(observation, info), dtype=float)
         next_observation, reward, terminated, truncated, next_info = env.step(action)
+        rgb_next_observation_raw = capture_rgb_frame(env)
+        rgb_next_observation_224 = resize_and_crop_rgb_frame(rgb_next_observation_raw)
 
         episode["observations"].append(observation)
         episode["actions"].append(action)
@@ -240,6 +306,10 @@ def run_collection_episode(env: Any, policy: Any, episode_steps: int) -> dict[st
         episode["terminated"].append(bool(terminated))
         episode["truncated"].append(bool(truncated))
         episode["next_observations"].append(next_observation)
+        episode["rgb_observations_raw"].append(rgb_observation_raw)
+        episode["rgb_observations_224"].append(rgb_observation_224)
+        episode["rgb_next_observations_raw"].append(rgb_next_observation_raw)
+        episode["rgb_next_observations_224"].append(rgb_next_observation_224)
 
         if step_index < episode_steps - 1 and (terminated or truncated):
             raise RuntimeError(
@@ -248,6 +318,8 @@ def run_collection_episode(env: Any, policy: Any, episode_steps: int) -> dict[st
 
         observation = next_observation
         info = next_info
+        rgb_observation_raw = rgb_next_observation_raw
+        rgb_observation_224 = rgb_next_observation_224
 
         if (
             step_index < episode_steps - 1
@@ -258,6 +330,8 @@ def run_collection_episode(env: Any, policy: Any, episode_steps: int) -> dict[st
                 observation, info = env.unwrapped.set_new_target(p_stack=0.0)
             except TypeError:
                 observation, info = env.unwrapped.set_new_target()
+            rgb_observation_raw = capture_rgb_frame(env)
+            rgb_observation_224 = resize_and_crop_rgb_frame(rgb_observation_raw)
             policy.reset(observation, info)
 
     finalized_episode = finalize_episode(episode)
@@ -323,6 +397,14 @@ def collect_dataset(
     terminated = stack_episode_values([episode["terminated"] for episode in episodes])
     truncated = stack_episode_values([episode["truncated"] for episode in episodes])
     next_observations = stack_episode_values([episode["next_observations"] for episode in episodes])
+    rgb_observations_raw = stack_episode_values([episode["rgb_observations_raw"] for episode in episodes])
+    rgb_observations_224 = stack_episode_values([episode["rgb_observations_224"] for episode in episodes])
+    rgb_next_observations_raw = stack_episode_values(
+        [episode["rgb_next_observations_raw"] for episode in episodes]
+    )
+    rgb_next_observations_224 = stack_episode_values(
+        [episode["rgb_next_observations_224"] for episode in episodes]
+    )
     successes = np.asarray([episode["success"] for episode in episodes], dtype=int)
     episode_lengths = np.asarray([episode["episode_length"] for episode in episodes], dtype=int)
     metadata = np.asarray(
@@ -333,6 +415,7 @@ def collect_dataset(
                 "num_episodes": num_episodes,
                 "episode_steps": episode_steps,
                 "policy": policy.name,
+                "rgb_image_size": RGB_IMAGE_SIZE,
             }
         ],
         dtype=object,
@@ -346,6 +429,10 @@ def collect_dataset(
         terminated=terminated,
         truncated=truncated,
         next_observations=next_observations,
+        rgb_observations_raw=rgb_observations_raw,
+        rgb_observations_224=rgb_observations_224,
+        rgb_next_observations_raw=rgb_next_observations_raw,
+        rgb_next_observations_224=rgb_next_observations_224,
         episode_lengths=episode_lengths,
         successes=successes,
         metadata=metadata,

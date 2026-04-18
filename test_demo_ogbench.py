@@ -8,6 +8,8 @@ import types
 import unittest
 from unittest import mock
 
+import numpy as np
+
 import demo_ogbench
 import ogbench_collection
 
@@ -69,6 +71,16 @@ class FakeCollectionEnv:
     def close(self):
         return None
 
+    def render(self, camera=None):
+        del camera
+        height = 320
+        width = 240
+        frame = np.zeros((height, width, 3), dtype=np.uint8)
+        frame[..., 0] = 50 + self.current_step
+        frame[..., 1] = 120
+        frame[..., 2] = 200
+        return frame
+
     def _observation(self):
         return [self.current_step, 0.0]
 
@@ -103,6 +115,13 @@ class FixedActionPolicy:
 
 
 class DemoOgbbenchTests(unittest.TestCase):
+    def test_resize_and_crop_rgb_frame_returns_224_square(self):
+        frame = np.zeros((320, 240, 3), dtype=np.uint8)
+        resized = ogbench_collection.resize_and_crop_rgb_frame(frame)
+
+        self.assertEqual(resized.shape, (224, 224, 3))
+        self.assertEqual(resized.dtype, np.uint8)
+
     def test_normalize_collection_env_name_strips_dataset_suffix(self):
         self.assertEqual(
             demo_ogbench.normalize_collection_env_name("cube-single-play-v0"),
@@ -217,6 +236,9 @@ class DemoOgbbenchTests(unittest.TestCase):
         self.assertEqual(fake_env.step_calls, 3)
         self.assertEqual(episode["episode_length"], 3)
         self.assertEqual(list(episode["rewards"]), [1.0, 1.0, 1.0])
+        self.assertEqual(episode["rgb_observations_raw"].shape, (3, 320, 240, 3))
+        self.assertEqual(episode["rgb_observations_224"].shape, (3, 224, 224, 3))
+        self.assertEqual(episode["rgb_next_observations_224"].shape, (3, 224, 224, 3))
 
     def test_run_collection_episode_raises_on_early_termination(self):
         class EarlyDoneEnv(FakeCollectionEnv):
@@ -251,9 +273,14 @@ class DemoOgbbenchTests(unittest.TestCase):
                         output_path=output_path,
                     )
 
+            dataset = np.load(output_path, allow_pickle=True)
+
         self.assertEqual(result["num_episodes"], 2)
         self.assertEqual(result["episode_steps"], 3)
         self.assertEqual(fake_env.step_calls, 6)
+        self.assertEqual(dataset["rgb_observations_raw"].shape, (2, 3, 320, 240, 3))
+        self.assertEqual(dataset["rgb_observations_224"].shape, (2, 3, 224, 224, 3))
+        self.assertEqual(dataset["rgb_next_observations_224"].shape, (2, 3, 224, 224, 3))
 
     def test_main_collect_mode_dispatches_to_collection(self):
         with mock.patch.object(demo_ogbench, "collect_dataset") as collect_dataset:

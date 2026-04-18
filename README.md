@@ -17,6 +17,7 @@ Collection mode uses OGBench's manipulation data-collection environment (`mode="
 
 - `demo_ogbench.py` — CLI demo program
 - `view_ogbench_dataset.py` — preview saved RGB frames from a collected dataset
+- `ogbench_dataloader.py` — frame-skipped action-chunked PyTorch dataset utilities
 - `test_demo_ogbench.py` — small `unittest` suite using mocks
 - `requirements.txt` — runtime dependency list
 
@@ -106,8 +107,40 @@ python view_ogbench_dataset.py \
 	--output data/cube-single-raw-preview.png
 ```
 
+## PyTorch dataloader
+
+The action loader applies a frame skip of `5` and groups every 5 consecutive actions into one action block.
+Each dataset item returns `4` consecutive frames and `4` consecutive action blocks.
+
+```python
+from ogbench_dataloader import OGBenchSubTrajectoryDataset, create_dataloader
+
+dataset = OGBenchSubTrajectoryDataset(
+	dataset_path="data/cube-single-play-collected-10000x200.npz",
+	image_key="rgb_observations_224",
+	frame_skip=5,
+	sub_trajectory_length=4,
+)
+
+item = dataset[0]
+print(item["frames"].shape)
+print(item["action_blocks"].shape)
+
+dataloader = create_dataloader(
+	dataset_path="data/cube-single-play-collected-10000x200.npz",
+	batch_size=8,
+	image_key="rgb_observations_224",
+	frame_skip=5,
+	sub_trajectory_length=4,
+)
+
+batch = next(iter(dataloader))
+print(batch["frames"].shape)
+print(batch["action_blocks"].shape)
+```
+
 ## Test
 
 ```zsh
-python -m unittest -v test_demo_ogbench.py test_view_ogbench_dataset.py
+python -m unittest -v test_demo_ogbench.py test_view_ogbench_dataset.py test_ogbench_dataloader.py
 ```

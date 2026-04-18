@@ -6,8 +6,11 @@ This workspace contains a tiny Python program that shows the core OGBench flow:
 - optionally load train/validation datasets
 - reset the environment with an optional goal-conditioned `task_id`
 - run a short random-policy episode and print basic results
+- collect fixed-length single-cube datasets with an OGBench heuristic oracle when available, otherwise a noisy cube-biased random policy
 
 When `env_only=True`, current OGBench versions return just the environment object, and the demo handles that directly.
+
+Collection mode uses OGBench's manipulation data-collection environment (`mode="data_collection"`) and normalizes names like `cube-single-play-v0` to the underlying environment id `cube-single-v0` automatically.
 
 ## Files
 
@@ -46,6 +49,28 @@ Goal-conditioned task selection:
 ```zsh
 python demo_ogbench.py --dataset humanoidmaze-large-navigate-v0 --task-id 1 --max-steps 10
 ```
+
+## Collect data
+
+Collect `10,000` single-cube episodes with exactly `200` steps each:
+
+```zsh
+python demo_ogbench.py \
+	--mode collect \
+	--dataset cube-single-play-v0 \
+	--num-episodes 10000 \
+	--episode-steps 200 \
+	--output data/cube-single-play-collected-10000x200.npz
+```
+
+Policy selection notes:
+
+- `--collection-policy auto` uses the upstream OGBench cube oracle when it can be imported.
+- `--collection-policy plan` prefers the OGBench non-Markovian cube plan oracle.
+- `--collection-policy markov` prefers the OGBench closed-loop Markov oracle.
+- If the oracle modules are unavailable, the script falls back to a noisy random policy biased toward the cube.
+
+The collector enforces exact episode length. If an episode ends before the requested horizon, the run fails instead of silently producing shorter trajectories.
 
 ## Test
 

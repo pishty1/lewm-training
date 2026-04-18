@@ -9,7 +9,7 @@ This repository is an organized workspace for collecting OGBench manipulation da
 - `docs/` — focused project documentation
 - `demo_ogbench.py` — thin CLI entrypoint for environment demo and collection
 - `view_ogbench_dataset.py` — thin CLI entrypoint for dataset previews
-- `ogbench_dataloader.py` — backward-compatible import shim for the dataloader
+- `lewm_training.dataloader` — package module for chunked offline data loading
 - `test.ipynb` — scratch notebook for interactive checks
 
 ## Start Here
